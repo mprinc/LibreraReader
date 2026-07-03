@@ -656,9 +656,35 @@ import java.util.List;
 
             if (TxtUtils.isNotEmpty(anchor)) {
                 int indexOf = pageHTML.indexOf(anchor);
-                if (indexOf > 0) {
+                if (indexOf >= 0) {
                     pageHTML = pageHTML.substring(indexOf);
-                    LOG.d("find anchor new text", pageHTML);
+                } else {
+                    // TextWord text may differ from pageHTML (quotes, hyphens, ttsPAUSE markers)
+                    String cleanAnchor = anchor.replaceAll("[\"\u201C\u201D\u2018\u2019\u00AB\u00BB]", "")
+                            .replaceAll("-\\s+", "").trim();
+                    String cleanPage = pageHTML.replace("ttsPAUSE", " ")
+                            .replaceAll("\\s+", " ");
+                    String[] words = cleanAnchor.split("\\s+");
+                    int tryLen = Math.min(words.length, 6);
+                    while (tryLen >= 2) {
+                        StringBuilder sb = new StringBuilder();
+                        for (int wi = 0; wi < tryLen; wi++) {
+                            if (sb.length() > 0) sb.append(" ");
+                            sb.append(words[wi]);
+                        }
+                        indexOf = cleanPage.indexOf(sb.toString());
+                        if (indexOf >= 0) {
+                            indexOf = pageHTML.indexOf(sb.toString());
+                            if (indexOf < 0) {
+                                indexOf = pageHTML.indexOf(words[0]);
+                            }
+                            if (indexOf >= 0) {
+                                pageHTML = pageHTML.substring(indexOf);
+                            }
+                            break;
+                        }
+                        tryLen--;
+                    }
                 }
             }
 

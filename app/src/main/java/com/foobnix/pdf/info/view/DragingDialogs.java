@@ -853,6 +853,49 @@ public class DragingDialogs {
                 tts.setBackgroundColor(Color.TRANSPARENT);
                 tts.setDC(controller);
 
+                // TTS sentence highlight color config
+                {
+                    int dp6 = Dips.dpToPx(6);
+                    int dp10 = Dips.dpToPx(10);
+                    android.widget.LinearLayout colorsRow = new android.widget.LinearLayout(activity);
+                    colorsRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    colorsRow.setPadding(dp10, dp6, dp10, dp6);
+                    colorsRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+                    // Word highlight preview
+                    View wordSwatch = new View(activity);
+                    wordSwatch.setBackgroundColor(AppState.get().ttsWordColor);
+                    wordSwatch.setLayoutParams(new android.widget.LinearLayout.LayoutParams(Dips.dpToPx(24), Dips.dpToPx(24)));
+                    colorsRow.addView(wordSwatch);
+
+                    TextView wordLabel = new TextView(activity);
+                    wordLabel.setText("  Word");
+                    wordLabel.setTextSize(13);
+                    colorsRow.addView(wordLabel);
+
+                    View spacer = new View(activity);
+                    spacer.setLayoutParams(new android.widget.LinearLayout.LayoutParams(Dips.dpToPx(20), 1));
+                    colorsRow.addView(spacer);
+
+                    // Sentence highlight preview
+                    View sentSwatch = new View(activity);
+                    sentSwatch.setBackgroundColor(AppState.get().ttsSentenceColor);
+                    sentSwatch.setLayoutParams(new android.widget.LinearLayout.LayoutParams(Dips.dpToPx(24), Dips.dpToPx(24)));
+                    colorsRow.addView(sentSwatch);
+
+                    TextView sentLabel = new TextView(activity);
+                    sentLabel.setText("  Sentence");
+                    sentLabel.setTextSize(13);
+                    colorsRow.addView(sentLabel);
+
+                    View spacer2 = new View(activity);
+                    spacer2.setLayoutParams(new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+                    colorsRow.addView(spacer2);
+
+                    android.view.ViewGroup parent = (android.view.ViewGroup) tts.getParent();
+                    parent.addView(colorsRow, parent.indexOfChild(tts) + 1);
+                }
+
 
                 TextView ttsSkeakToFile = view.findViewById(R.id.ttsSkeakToFile);
 

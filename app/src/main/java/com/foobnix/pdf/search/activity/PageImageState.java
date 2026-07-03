@@ -19,6 +19,9 @@ public class PageImageState {
     private final static PageImageState instance = new PageImageState();
 
     private SparseArray<List<TextWord>> selectedWords = new SparseArray<List<TextWord>>();
+    public List<TextWord> ttsSentenceWords = new ArrayList<TextWord>();
+    public TextWord ttsWord = null;
+    public int ttsPage = -1;
     public final SparseArray<TextWord[][]> pagesText = new SparseArray<TextWord[][]>();
     public final SparseArray<List<PageLink>> pagesLinks = new SparseArray<List<PageLink>>();
     public final SparseArray<List<Annotation>> pagesAnnotation = new SparseArray<List<Annotation>>();

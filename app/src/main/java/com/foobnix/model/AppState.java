@@ -326,6 +326,8 @@ public class AppState {
     public int flippingInterval = 10;
     public int ttsTimer = 240;
     public int ttsPauseDuration = 50;
+    public int ttsWordColor = 0xB4000000;       // black, alpha 180
+    public int ttsSentenceColor = 0x32FFFF00;   // yellow, alpha 50
     public int transparencyUI = 250;
     @IgnoreHashCode public int pageNumberFormat = PAGE_NUMBER_FORMAT_NUMBER;
     @IgnoreHashCode public int chapterFormat = CHAPTER_FORMAT_3;

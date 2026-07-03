@@ -42,6 +42,7 @@ import com.foobnix.pdf.search.activity.msg.MovePageAction;
 import com.foobnix.pdf.search.activity.msg.TextWordsMessage;
 import com.foobnix.sys.ClickUtils;
 import com.foobnix.sys.TempHolder;
+import com.foobnix.tts.TTSService;
 
 import org.ebookdroid.core.codec.Annotation;
 import org.ebookdroid.core.codec.PageLink;
@@ -385,6 +386,22 @@ public class PageImaveView extends View {
             if (selectedWords != null) {
                 for (TextWord tw : selectedWords) {
                     drawWord(canvas, tw);
+                }
+            }
+
+            // Draw TTS sentence + word highlights with configurable colors
+            if (PageImageState.get().ttsPage == pageNumber) {
+                Paint sentencePaint = new Paint();
+                sentencePaint.setColor(AppState.get().ttsSentenceColor);
+                for (TextWord tw : PageImageState.get().ttsSentenceWords) {
+                    RectF o = transform(tw, tw.number);
+                    canvas.drawRect(o, sentencePaint);
+                }
+                if (PageImageState.get().ttsWord != null) {
+                    Paint wordPaint = new Paint();
+                    wordPaint.setColor(AppState.get().ttsWordColor);
+                    RectF o = transform(PageImageState.get().ttsWord, PageImageState.get().ttsWord.number);
+                    canvas.drawRect(o, wordPaint);
                 }
             }
 
@@ -734,10 +751,106 @@ public class PageImaveView extends View {
         return txt;
     }
 
+    /**
+     * Find the sentence at the given screen coordinates for TTS.
+     * Returns sentence text or null if no word found at that position.
+     */
+    public String findSentenceAtPoint(float screenX, float screenY) {
+        TextWord[][] pageText = getPageText(0);
+        if (pageText == null) return null;
+
+        // Transform screen coords to page coords (same as selectText)
+        RectF tr = new RectF();
+        imageMatrix().mapRect(tr);
+        float[] f = new float[9];
+        imageMatrix().getValues(f);
+        float scaleX = f[Matrix.MSCALE_X];
+
+        float px = (screenX - tr.left) / scaleX;
+        float py = (screenY - tr.top) / scaleX;
+        // Normalize to 0..1 range (TextWord coords are normalized)
+        float nx = drawableWidth > 0 ? px / drawableWidth : 0;
+        float ny = drawableHeight > 0 ? py / drawableHeight : 0;
+        // Expand tap point to a small rect so RectF.intersects works
+        float tapRadius = 0.01f;
+        RectF tapRect = new RectF(nx - tapRadius, ny - tapRadius, nx + tapRadius, ny + tapRadius);
+
+        // Flatten all words
+        java.util.ArrayList<TextWord> allWords = new java.util.ArrayList<>();
+        for (TextWord[] line : pageText) {
+            if (line == null) continue;
+            for (TextWord word : line) {
+                if (!BookCSS.get().isTextFormat() && (word.left < 0 || word.top < 0)) continue;
+                allWords.add(word);
+            }
+        }
+
+        // Find tapped word
+        int tappedIndex = -1;
+        for (int i = 0; i < allWords.size(); i++) {
+            TextWord w = allWords.get(i);
+            RectF wordRect = new RectF(w.left, w.top, w.right, w.bottom);
+            if (RectF.intersects(wordRect, tapRect)) {
+                tappedIndex = i;
+                break;
+            }
+        }
+        if (tappedIndex < 0) return null;
+
+        // Find sentence boundaries
+        int sentenceStart = 0;
+        for (int i = tappedIndex - 1; i >= 0; i--) {
+            String w = allWords.get(i).w != null ? allWords.get(i).w.trim() : "";
+            if (TxtUtils.isNotEmpty(w) && (w.endsWith(".") || w.endsWith("!") || w.endsWith("?"))) {
+                sentenceStart = i + 1;
+                break;
+            }
+        }
+        int sentenceEnd = allWords.size() - 1;
+        for (int i = tappedIndex; i < allWords.size(); i++) {
+            String w = allWords.get(i).w != null ? allWords.get(i).w.trim() : "";
+            if (TxtUtils.isNotEmpty(w) && (w.endsWith(".") || w.endsWith("!") || w.endsWith("?"))) {
+                sentenceEnd = i;
+                break;
+            }
+        }
+
+        // Build sentence text and set TTS highlights
+        StringBuilder sentence = new StringBuilder();
+        PageImageState.get().ttsSentenceWords.clear();
+        PageImageState.get().ttsWord = allWords.get(tappedIndex);
+        PageImageState.get().ttsPage = pageNumber;
+        for (int i = sentenceStart; i <= sentenceEnd; i++) {
+            String w = allWords.get(i).w != null ? allWords.get(i).w.trim() : "";
+            if (TxtUtils.isNotEmpty(w)) {
+                PageImageState.get().ttsSentenceWords.add(allWords.get(i));
+                if (sentence.length() > 0) sentence.append(" ");
+                sentence.append(w);
+            }
+        }
+        invalidate();
+
+        String result = sentence.toString().trim();
+        LOG.d("TTS-sentence", "tapped=[" + allWords.get(tappedIndex).w + "]",
+                "sentence=[" + result + "]");
+        return result;
+    }
+
     class ImageSimpleGestureListener extends SimpleTouchOnGestureListener {
 
         @Override
         public boolean onDoubleTap(final MotionEvent e) {
+            // TTS tap-to-read: double-tap on text starts/restarts TTS from tapped sentence
+            String sentence = findSentenceAtPoint(e.getX(), e.getY());
+            if (TxtUtils.isNotEmpty(sentence)) {
+                AppSP.get().lastBookParagraph = 0;
+                TTSService.playBookPage(pageNumber,
+                        AppSP.get().lastBookPath, sentence,
+                        AppSP.get().lastBookWidth, AppSP.get().lastBookHeight,
+                        BookCSS.get().fontSizeSp, AppSP.get().lastBookTitle);
+                return true;
+            }
+
             clickUtils.init();
             isIgronerClick = true;
             if (clickUtils.isClickCenter(e.getX(), e.getY())) {
